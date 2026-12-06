@@ -20,11 +20,15 @@ const courseSchema = z.object({
 
 export async function getDashboardStats(req, res, next) {
     try {
-        const [totalStudents, totalCourses, consultations] = await Promise.all([
+        const [totalStudents, totalCourses, consultations, students] = await Promise.all([
             prisma.student.count({ where: { role: 'MAHASISWA' } }),
             prisma.course.count(),
             prisma.consultation.findMany({
                 select: { statusValidasi: true, responseTimeMs: true, confidenceScore: true },
+            }),
+            prisma.student.findMany({
+                where: { role: 'MAHASISWA' },
+                select: { minatKarir: true },
             }),
         ]);
 
@@ -41,6 +45,36 @@ export async function getDashboardStats(req, res, next) {
             ? Math.round(timed.reduce((sum, c) => sum + c.responseTimeMs, 0) / timed.length)
             : 0;
 
+        const categoryCounts = {
+            'Machine Learning & AI': 0,
+            'Cyber Security & Forensic': 0,
+            'Cloud, Data & IoT': 0,
+            'Software, Web & Mobile': 0,
+        };
+
+        const aiKeywords = ['ai', 'machine learning', 'deep learning', 'nlp', 'data science', 'data scientist', 'mlops', 'vision', 'robotics'];
+        const secKeywords = ['security', 'cyber', 'forensic', 'hacking'];
+        const cloudDataKeywords = ['cloud', 'devops', 'big data', 'data analyst', 'business intelligence', 'data engineering', 'iot', 'embedded'];
+
+        for (const s of students) {
+            const interest = (s.minatKarir || '').toLowerCase();
+            if (aiKeywords.some((kw) => interest.includes(kw))) {
+                categoryCounts['Machine Learning & AI']++;
+            } else if (secKeywords.some((kw) => interest.includes(kw))) {
+                categoryCounts['Cyber Security & Forensic']++;
+            } else if (cloudDataKeywords.some((kw) => interest.includes(kw))) {
+                categoryCounts['Cloud, Data & IoT']++;
+            } else {
+                categoryCounts['Software, Web & Mobile']++;
+            }
+        }
+
+        const careerDistribution = Object.entries(categoryCounts).map(([title, count]) => ({
+            title,
+            count,
+            percentage: totalStudents > 0 ? Math.round((count / totalStudents) * 100) : 0,
+        }));
+
         return res.json({
             success: true,
             stats: {
@@ -52,6 +86,7 @@ export async function getDashboardStats(req, res, next) {
                 revisedCount,
                 approvalRate,
                 avgResponseTimeMs,
+                careerDistribution,
             },
         });
     } catch (err) {

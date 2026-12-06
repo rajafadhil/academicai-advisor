@@ -1,21 +1,59 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { AppShell } from "@/components/shared/AppShell";
-import { DUMMY_CONSULTATIONS, ConsultationHistoryItem } from "@/types/academic";
+import { ConsultationHistoryItem } from "@/types/academic";
 import { AIRecommendationCard } from "@/components/consultation/AIRecommendationCard";
-import { 
-  History, 
-  CheckCircle2, 
-  Clock, 
-  AlertTriangle, 
-  ChevronRight, 
-  UserCheck, 
-  X 
+import { apiFetch, ApiError, formatDateID } from "@/lib/api";
+import {
+  History,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  ChevronRight,
+  UserCheck,
+  X,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 
 export default function HistoryPage() {
-  const [selectedConsultation, setSelectedConsultation] = useState<ConsultationHistoryItem | null>(null);
+  const [history, setHistory] = useState<ConsultationHistoryItem[]>([]);
+  const [selectedConsultation, setSelectedConsultation] =
+    useState<ConsultationHistoryItem | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadHistory() {
+      setIsLoading(true);
+      setErrorMsg(null);
+      try {
+        const res = await apiFetch<{
+          success: boolean;
+          history: ConsultationHistoryItem[];
+        }>("/api/consult/history");
+        if (mounted) {
+          setHistory(res.history || []);
+        }
+      } catch (err) {
+        if (mounted) {
+          setErrorMsg(
+            err instanceof ApiError
+              ? err.message
+              : "Gagal memuat riwayat konsultasi."
+          );
+        }
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    }
+    loadHistory();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const getStatusBadge = (status: "PENDING" | "APPROVED" | "REVISED") => {
     switch (status) {
@@ -46,47 +84,69 @@ export default function HistoryPage() {
       subtitle="Arsip sesi konsultasi AI dan status validasi resmi oleh Dosen Pembimbing Akademik"
     >
       <div className="max-w-6xl mx-auto space-y-6">
+        {errorMsg && (
+          <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
         {/* Table List View */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="p-5 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <History className="w-4 h-4 text-blue-900" />
-              <h3 className="font-bold text-slate-800 text-sm">Daftar Sesi Konsultasi</h3>
+              <h3 className="font-bold text-slate-800 text-sm">
+                Daftar Sesi Konsultasi
+              </h3>
             </div>
             <span className="text-xs text-slate-500">
-              Menampilkan {DUMMY_CONSULTATIONS.length} sesi konsultasi
+              Menampilkan {history.length} sesi konsultasi
             </span>
           </div>
 
-          <div className="divide-y divide-slate-100">
-            {DUMMY_CONSULTATIONS.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => setSelectedConsultation(item)}
-                className="p-5 hover:bg-slate-50/80 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div className="space-y-1.5 flex-1 pr-4">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-mono font-bold text-slate-400">
-                      {item.id}
-                    </span>
-                    <span className="text-xs text-slate-400">• {item.date}</span>
+          {isLoading ? (
+            <div className="p-10 flex items-center justify-center gap-2 text-xs text-slate-500">
+              <Loader2 className="w-5 h-5 animate-spin text-blue-900" />
+              <span>Memuat riwayat konsultasi...</span>
+            </div>
+          ) : history.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-500">
+              Belum ada riwayat konsultasi. Silakan mulai sesi baru di halaman Konsultasi AI.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {history.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => setSelectedConsultation(item)}
+                  className="p-5 hover:bg-slate-50/80 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1.5 flex-1 pr-4">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-mono font-bold text-slate-400">
+                        {item.code || `CONS-${String(item.id).padStart(3, "0")}`}
+                      </span>
+                      <span className="text-xs text-slate-400">
+                        • {formatDateID(item.date)}
+                      </span>
+                    </div>
+                    <h4 className="text-sm font-bold text-slate-900 line-clamp-1">
+                      &ldquo;{item.question}&rdquo;
+                    </h4>
+                    <p className="text-xs text-slate-500 line-clamp-1">
+                      {item.responsePreview}
+                    </p>
                   </div>
-                  <h4 className="text-sm font-bold text-slate-900 line-clamp-1">
-                    "{item.question}"
-                  </h4>
-                  <p className="text-xs text-slate-500 line-clamp-1">
-                    {item.responsePreview}
-                  </p>
-                </div>
 
-                <div className="flex items-center gap-4 shrink-0">
-                  {getStatusBadge(item.status)}
-                  <ChevronRight className="w-4 h-4 text-slate-400 hidden sm:block" />
+                  <div className="flex items-center gap-4 shrink-0">
+                    {getStatusBadge(item.status)}
+                    <ChevronRight className="w-4 h-4 text-slate-400 hidden sm:block" />
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Detail Modal / Drawer View */}
@@ -97,7 +157,9 @@ export default function HistoryPage() {
               <div className="p-5 bg-gradient-to-r from-blue-900 to-indigo-900 text-white flex items-center justify-between">
                 <div>
                   <span className="text-xs font-mono text-blue-200">
-                    {selectedConsultation.id} • {selectedConsultation.date}
+                    {selectedConsultation.code ||
+                      `CONS-${String(selectedConsultation.id).padStart(3, "0")}`}{" "}
+                    • {formatDateID(selectedConsultation.date)}
                   </span>
                   <h3 className="text-base font-bold text-white mt-0.5">
                     Detail Riwayat Konsultasi
@@ -127,10 +189,13 @@ export default function HistoryPage() {
                   <div className="p-4 rounded-xl bg-purple-50/70 border border-purple-200 text-xs text-purple-900 space-y-1">
                     <div className="flex items-center gap-1.5 font-bold text-purple-900">
                       <UserCheck className="w-4 h-4 text-purple-700" />
-                      <span>Catatan Dosen Wali ({selectedConsultation.dosenName}):</span>
+                      <span>
+                        Catatan Dosen Wali (
+                        {selectedConsultation.dosenName || "Dosen Wali"}):
+                      </span>
                     </div>
                     <p className="leading-relaxed pl-5">
-                      "{selectedConsultation.dosenNotes}"
+                      &ldquo;{selectedConsultation.dosenNotes}&rdquo;
                     </p>
                   </div>
                 )}
@@ -141,7 +206,7 @@ export default function HistoryPage() {
                     Pertanyaan Mahasiswa:
                   </span>
                   <p className="text-sm font-semibold text-slate-800">
-                    "{selectedConsultation.question}"
+                    &ldquo;{selectedConsultation.question}&rdquo;
                   </p>
                 </div>
 
@@ -150,7 +215,8 @@ export default function HistoryPage() {
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-3">
                     Rekomendasi yang Disimpan:
                   </span>
-                  {selectedConsultation.recommendations.length > 0 ? (
+                  {selectedConsultation.recommendations &&
+                  selectedConsultation.recommendations.length > 0 ? (
                     selectedConsultation.recommendations.map((rec) => (
                       <AIRecommendationCard
                         key={rec.courseCode}
@@ -167,7 +233,7 @@ export default function HistoryPage() {
                     ))
                   ) : (
                     <p className="text-xs text-slate-500 italic p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                      Tidak ada kartu rekomendasi MK formal untuk sesi ini (sesi tanya-jawab umum arah karir).
+                      Tidak ada kartu rekomendasi MK formal untuk sesi ini.
                     </p>
                   )}
                 </div>

@@ -1,6 +1,7 @@
 import "./globals.css";
 import React from "react";
 import type { Metadata } from "next";
+import { AuthProvider } from "@/context/AuthContext";
 
 export const metadata: Metadata = {
   title: "AcademicAI Advisor - Sistem Perencanaan Studi & Konsultasi Akademik Cerdas",
@@ -15,7 +16,7 @@ export default function RootLayout({
   return (
     <html lang="id">
       <body className="bg-slate-50 text-slate-900 antialiased min-h-screen">
-        {children}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

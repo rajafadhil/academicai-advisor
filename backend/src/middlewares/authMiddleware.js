@@ -1,3 +1,4 @@
+import '../config/env.js';
 import jwt from 'jsonwebtoken';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'academicai-advisor-local-jwt-secret-2026';

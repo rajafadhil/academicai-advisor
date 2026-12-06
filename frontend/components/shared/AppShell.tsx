@@ -1,8 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Navigation } from "./Navigation";
-import { Bell, Search, Sparkles } from "lucide-react";
+import { Bell, Search, Loader2 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -11,6 +13,35 @@ interface AppShellProps {
 }
 
 export const AppShell: React.FC<AppShellProps> = ({ children, title, subtitle }) => {
+  const router = useRouter();
+  const { token, isLoading, aiMode } = useAuth();
+
+  useEffect(() => {
+    if (!isLoading && !token) {
+      router.replace("/login");
+    }
+  }, [isLoading, token, router]);
+
+  if (isLoading || !token) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 text-slate-500">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-900" />
+        <p className="text-xs font-medium">Memuat sesi akademik Anda...</p>
+      </div>
+    );
+  }
+
+  const aiLabel =
+    aiMode === "openai"
+      ? "AI Engine: OpenAI GPT-4o-mini"
+      : aiMode === "local-fallback"
+      ? "AI Engine: Local Semantic"
+      : aiMode === "offline"
+      ? "AI Engine: Offline"
+      : "AI Engine: Checking...";
+
+  const isOffline = aiMode === "offline";
+
   return (
     <div className="flex min-h-screen bg-slate-50">
       {/* Sidebar Nav */}
@@ -45,9 +76,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, title, subtitle })
             </div>
 
             <div className="flex items-center gap-2 pl-2 border-l border-slate-200 text-xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isOffline ? "bg-rose-500" : "bg-emerald-500 animate-ping"
+                }`}
+              />
               <span className="font-semibold text-slate-700 hidden md:inline">
-                AI Engine: Active (v2.4)
+                {aiLabel}
               </span>
             </div>
           </div>
