@@ -1,4 +1,8 @@
-import { openai, isOpenAIAvailable, tripOpenAICircuit } from '../config/openai.js';
+import {
+    isGoogleAIAvailable,
+    tripGoogleAICircuit,
+    generateGoogleEmbedding,
+} from '../config/googleAI.js';
 import prisma from '../config/prisma.js';
 
 const LOCAL_DIM = 128;
@@ -79,18 +83,14 @@ export function generateLocalEmbedding(text) {
 }
 
 /**
- * Generate embedding via OpenAI text-embedding-3-small, or local fallback if no API key.
+ * Generate embedding via Google AI Studio (gemini-embedding-001), or local fallback if no API key.
  */
 export async function generateEmbedding(text) {
-    if (isOpenAIAvailable() && openai) {
+    if (isGoogleAIAvailable()) {
         try {
-            const response = await openai.embeddings.create({
-                model: 'text-embedding-3-small',
-                input: text,
-            });
-            return response.data[0].embedding;
+            return await generateGoogleEmbedding(text);
         } catch (err) {
-            tripOpenAICircuit(err.message);
+            tripGoogleAICircuit(err.message);
         }
     }
     return generateLocalEmbedding(text);
@@ -141,15 +141,20 @@ export async function searchRelevantCourses(queryText, studentSemester = 5, topK
     });
 
     const queryTokens = new Set(tokenize(queryText));
+    const localQueryEmbedding = generateLocalEmbedding(queryText);
 
     const scored = courses.map((course) => {
+        let activeQueryEmb = queryEmbedding;
         let courseEmbedding = course.embedding;
-        // Recompute on-the-fly if dimension differs (e.g. switched between OpenAI 1536 and local 128)
-        if (!courseEmbedding || courseEmbedding.length !== queryEmbedding.length) {
+
+        // If stored DB vector dimension mismatches active embedding dimension (e.g. 128 local vs 768 Google before re-seed),
+        // fall back cleanly to 128-dim local embeddings on both sides so cosine similarity remains accurate.
+        if (!courseEmbedding || courseEmbedding.length !== activeQueryEmb.length) {
+            activeQueryEmb = localQueryEmbedding;
             courseEmbedding = generateLocalEmbedding(buildCourseEmbeddingText(course));
         }
 
-        const vecSim = Math.max(0, cosineSimilarity(queryEmbedding, courseEmbedding));
+        const vecSim = Math.max(0, cosineSimilarity(activeQueryEmb, courseEmbedding));
 
         // Mild keyword overlap boost for local fallback precision
         const courseTokens = new Set(tokenize(buildCourseEmbeddingText(course)));
@@ -159,7 +164,8 @@ export async function searchRelevantCourses(queryText, studentSemester = 5, topK
         }
         const keywordScore = queryTokens.size > 0 ? Math.min(1, overlap / Math.max(3, queryTokens.size)) : 0;
 
-        const similarityScore = isOpenAIAvailable()
+        const usingGoogle = isGoogleAIAvailable() && activeQueryEmb === queryEmbedding;
+        const similarityScore = usingGoogle
             ? Number(vecSim.toFixed(4))
             : Number(Math.min(0.98, vecSim * 0.65 + keywordScore * 0.35 + 0.15).toFixed(4));
 

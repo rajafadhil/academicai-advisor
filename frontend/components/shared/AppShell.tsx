@@ -14,7 +14,7 @@ interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({ children, title, subtitle }) => {
   const router = useRouter();
-  const { token, isLoading, aiMode } = useAuth();
+  const { token, isLoading, aiMode, aiModel } = useAuth();
 
   useEffect(() => {
     if (!isLoading && !token) {
@@ -32,8 +32,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, title, subtitle })
   }
 
   const aiLabel =
-    aiMode === "openai"
-      ? "AI Engine: OpenAI GPT-4o-mini"
+    aiMode === "google-gemma"
+      ? `AI Engine: Google Gemma (${aiModel || "gemma-4-31b-it"})`
       : aiMode === "local-fallback"
       ? "AI Engine: Local Semantic"
       : aiMode === "offline"

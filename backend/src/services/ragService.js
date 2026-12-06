@@ -1,5 +1,10 @@
 import prisma from '../config/prisma.js';
-import { openai, isOpenAIAvailable, tripOpenAICircuit } from '../config/openai.js';
+import {
+    GEMMA_MODEL,
+    isGoogleAIAvailable,
+    tripGoogleAICircuit,
+    generateGemmaJson,
+} from '../config/googleAI.js';
 import { searchRelevantCourses } from './embeddingService.js';
 
 const MAX_HISTORY_TURNS = 10;
@@ -191,30 +196,24 @@ export async function runConsultationRAG({ studentId, question, consultationId =
         ? existingConsultation.conversationCtx
         : [];
 
-    // Step 4: Generate structured output (OpenAI or Local Fallback)
+    // Step 4: Generate structured output (Google AI Studio Gemma or Local Fallback)
     let rawOutput = null;
     let aiMode = 'local-fallback';
 
-    if (isOpenAIAvailable() && openai) {
+    if (isGoogleAIAvailable()) {
         try {
             const prompt = buildSystemPrompt(student, topCourses, prevHistory, question);
-            const completion = await openai.chat.completions.create({
-                model: 'gpt-4o-mini',
-                response_format: { type: 'json_object' },
-                temperature: 0.3,
-                messages: [
-                    { role: 'system', content: prompt },
-                    ...prevHistory.slice(-MAX_HISTORY_TURNS),
-                    { role: 'user', content: question },
-                ],
+            const parsed = await generateGemmaJson({
+                systemPrompt: prompt,
+                history: prevHistory.slice(-MAX_HISTORY_TURNS),
+                userQuestion: question,
             });
-            const content = completion.choices[0]?.message?.content;
-            if (content) {
-                rawOutput = JSON.parse(content);
-                aiMode = 'openai-gpt-4o-mini';
+            if (parsed && Array.isArray(parsed.recommendations)) {
+                rawOutput = parsed;
+                aiMode = `google-${GEMMA_MODEL}`;
             }
         } catch (err) {
-            tripOpenAICircuit(err.message);
+            tripGoogleAICircuit(err.message);
         }
     }
 

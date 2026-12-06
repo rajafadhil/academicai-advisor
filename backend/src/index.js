@@ -7,7 +7,7 @@ import courseRoutes from './routes/courseRoutes.js';
 import consultRoutes from './routes/consultRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import { notFoundHandler, errorHandler } from './middlewares/errorHandler.js';
-import { isOpenAIAvailable } from './config/openai.js';
+import { isGoogleAIAvailable, GEMMA_MODEL } from './config/googleAI.js';
 
 const app = express();
 
@@ -30,7 +30,8 @@ app.get('/', (req, res) => {
         success: true,
         message: 'AcademicAI Advisor API is running 🚀',
         version: '1.0.0',
-        aiMode: isOpenAIAvailable() ? 'openai' : 'local-fallback',
+        aiMode: isGoogleAIAvailable() ? 'google-gemma' : 'local-fallback',
+        aiModel: isGoogleAIAvailable() ? GEMMA_MODEL : 'local-semantic',
     });
 });
 
@@ -38,7 +39,8 @@ app.get('/api/health', (req, res) => {
     res.json({
         success: true,
         status: 'ok',
-        aiMode: isOpenAIAvailable() ? 'openai' : 'local-fallback',
+        aiMode: isGoogleAIAvailable() ? 'google-gemma' : 'local-fallback',
+        aiModel: isGoogleAIAvailable() ? GEMMA_MODEL : 'local-semantic',
         timestamp: new Date().toISOString(),
     });
 });
@@ -61,6 +63,12 @@ export { app };
 if (process.env.NODE_ENV !== 'test') {
     app.listen(PORT, () => {
         console.log(`🚀 AcademicAI Advisor Backend running on http://localhost:${PORT}`);
-        console.log(`🤖 AI Mode: ${isOpenAIAvailable() ? 'OpenAI API (gpt-4o-mini)' : 'Local Semantic Fallback'}`);
+        console.log(
+            `🤖 AI Mode: ${
+                isGoogleAIAvailable()
+                    ? `Google AI Studio (${GEMMA_MODEL})`
+                    : 'Local Semantic Fallback'
+            }`
+        );
     });
 }

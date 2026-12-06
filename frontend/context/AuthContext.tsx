@@ -16,6 +16,7 @@ interface AuthContextValue {
   token: string | null;
   isLoading: boolean;
   aiMode: string;
+  aiModel: string;
   login: (token: string, user: AuthUser) => void;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -29,6 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [aiMode, setAiMode] = useState<string>("checking");
+  const [aiModel, setAiModel] = useState<string>("");
 
   const refreshUser = useCallback(async () => {
     const activeToken = getStoredToken();
@@ -49,10 +51,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function init() {
       // Check backend health / AI mode
-      apiFetch<{ aiMode?: string }>("/api/health")
+      apiFetch<{ aiMode?: string; aiModel?: string }>("/api/health")
         .then((res) => {
           if (isMounted && res?.aiMode) {
             setAiMode(res.aiMode);
+          }
+          if (isMounted && res?.aiModel) {
+            setAiModel(res.aiModel);
           }
         })
         .catch(() => {
@@ -109,6 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         token,
         isLoading,
         aiMode,
+        aiModel,
         login,
         logout,
         refreshUser,
