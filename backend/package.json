@@ -1,12 +1,25 @@
 {
     "name": "academicai-backend",
     "type": "module",
+    "scripts": {
+        "start": "node src/index.js",
+        "dev": "node --watch src/index.js",
+        "db:push": "node ./node_modules/prisma/build/index.js db push",
+        "db:generate": "node ./node_modules/prisma/build/index.js generate",
+        "db:seed": "node prisma/seed.js",
+        "test:db": "node test-db.js",
+        "test:api": "node test-api.js"
+    },
     "dependencies": {
+        "@prisma/adapter-pg": "^7.10.1",
+        "bcryptjs": "^3.0.3",
         "cors": "^2.8.5",
         "dotenv": "^16.6.1",
         "express": "^4.18.2",
+        "jsonwebtoken": "^9.0.3",
         "openai": "^4.28.0",
-        "pg": "^8.23.1"
+        "pg": "^8.23.1",
+        "zod": "^3.25.76"
     },
     "devDependencies": {
         "@prisma/client": "^7.10.1",

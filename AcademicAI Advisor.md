@@ -322,7 +322,7 @@ Dr. Ani login ke dashboard admin, melihat daftar 8 konsultasi baru dari mahasisw
 | Auth | JWT (jsonwebtoken) | Stateless, mudah implementasi RBAC |
 | Deployment FE | Vercel | Free tier, auto deploy dari GitHub |
 | Deployment BE | Railway / Render | Free tier, mudah setup Node.js |
-| Database Hosting | Neon / Supabase | Free tier PostgreSQL + pgvector support |
+| Database Hosting | PostgreSQL Local | Development environment dengan pgvector extension
 
 ### 9.2 Diagram Arsitektur High-Level
 ┌─────────────────────────────────────────────────────────────────┐
