@@ -1,0 +1,69 @@
+erDiagram
+    %% Entities
+    Student {
+        String id PK
+        String nama
+        String nim UK
+        String email UK
+        String jurusan
+        Int semester
+        Float ipk
+        String minatKarir
+        String dosenWali
+        Int targetSks
+        String passwordHash
+        String role "ADMIN | MAHASISWA"
+        Json embedding
+        DateTime createdAt
+        DateTime updatedAt
+    }
+
+    Course {
+        String id PK
+        String kodeMk UK
+        String namaMk
+        Int sks
+        String kategori "Wajib | Pilihan Peminatan"
+        Int semesterIdeal
+        String deskripsi
+        String silabus
+        Json embedding
+        DateTime createdAt
+        DateTime updatedAt
+    }
+
+    StudentCourse {
+        String id PK
+        String studentId FK
+        String courseId FK
+        String status "COMPLETED | CURRENT | PLANNED"
+        String grade
+        DateTime createdAt
+        DateTime updatedAt
+    }
+
+    Consultation {
+        String id PK
+        String studentId FK
+        String courseId FK
+        String pertanyaan
+        String aiRecommendation
+        Json aiReasoning
+        Float confidenceScore
+        String statusValidasi "PENDING | APPROVED | REVISED"
+        String catatanRevisi
+        String validatedBy
+        Int responseTimeMs
+        DateTime createdAt
+        DateTime updatedAt
+    }
+
+    %% Relationships
+    Student ||--o{ StudentCourse : "enrolls in"
+    Course ||--o{ StudentCourse : "has enrollments"
+    
+    Student ||--o{ Consultation : "makes"
+    Course ||--o{ Consultation : "discussed in"
+
+    %% Self-referencing relationship for Prerequisites
+    Course ||--o{ Course : "requires as prerequisite"
