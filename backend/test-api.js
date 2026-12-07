@@ -71,7 +71,8 @@ async function runTests() {
 
             assert.equal(res.status, 201);
             assert.equal(body.success, true);
-            assert.ok(elapsed <= 5000, `Respons terlalu lambat: ${elapsed}ms`);
+            const maxAllowedMs = body.data.aiMode.startsWith('google-') ? 15000 : 5000;
+            assert.ok(elapsed <= maxAllowedMs, `Respons terlalu lambat: ${elapsed}ms`);
             assert.equal(body.data.status, 'PENDING');
             assert.ok(body.data.recommendations.length >= 2, 'Minimal 2 rekomendasi MK');
             for (const rec of body.data.recommendations) {
@@ -81,7 +82,7 @@ async function runTests() {
             }
             createdConsultId = body.data.consultationId;
             console.log(
-                `   Konsultasi #${createdConsultId}: ${body.data.recommendations.map((r) => r.courseCode).join(', ')} (${elapsed}ms)`
+                `   Konsultasi #${createdConsultId} [${body.data.aiMode}]: ${body.data.recommendations.map((r) => r.courseCode).join(', ')} (${elapsed}ms)`
             );
         }),
 

@@ -2,12 +2,12 @@ import './env.js';
 
 const GOOGLE_AI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 
-export const GEMMA_MODEL = process.env.GEMMA_MODEL?.trim() || 'gemma-4-31b-it';
+export const GEMMA_MODEL = process.env.GEMMA_MODEL?.trim() || 'gemma-4-26b-a4b-it';
 export const GOOGLE_EMBEDDING_MODEL =
     process.env.GOOGLE_EMBEDDING_MODEL?.trim() || 'gemini-embedding-001';
 export const EMBEDDING_DIMENSIONS = 768;
 
-let circuitOpen = false;
+let circuitOpenUntil = 0;
 
 function getApiKey() {
     return process.env.GOOGLE_AI_API_KEY?.trim() || '';
@@ -15,7 +15,8 @@ function getApiKey() {
 
 export function isGoogleAIAvailable() {
     const useLocalFlag = String(process.env.USE_LOCAL_AI || '').toLowerCase() === 'true';
-    if (useLocalFlag || circuitOpen) return false;
+    if (useLocalFlag) return false;
+    if (Date.now() < circuitOpenUntil) return false;
 
     const apiKey = getApiKey();
     if (!apiKey || apiKey.length < 15) return false;
@@ -24,10 +25,12 @@ export function isGoogleAIAvailable() {
 }
 
 export function tripGoogleAICircuit(reason) {
-    if (!circuitOpen) {
-        circuitOpen = true;
+    const cooldownMs = 60000;
+    const wasOpen = Date.now() < circuitOpenUntil;
+    circuitOpenUntil = Date.now() + cooldownMs;
+    if (!wasOpen) {
         console.warn(
-            `⚠️ Google AI Studio dinonaktifkan sementara (beralih ke local fallback): ${reason}`
+            `⚠️ Google AI Studio dinonaktifkan sementara 60 detik (beralih ke local fallback): ${reason}`
         );
     }
 }
@@ -98,7 +101,7 @@ async function callGenerateContent(payload) {
             'x-goog-api-key': apiKey,
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(30000),
     });
 
     const data = await res.json().catch(() => ({}));
@@ -111,7 +114,7 @@ export async function generateGemmaJson({ systemPrompt, history = [], userQuesti
         parts: [{ text: turn.content }],
     }));
 
-    // Attempt 1: Full Gemma 4 payload with system_instruction & JSON MIME type
+    // Attempt 1: Full Gemma 4 payload with system_instruction, JSON MIME type & minimal thinking
     const primaryPayload = {
         system_instruction: {
             parts: [{ text: systemPrompt }],
@@ -123,6 +126,9 @@ export async function generateGemmaJson({ systemPrompt, history = [], userQuesti
         generationConfig: {
             temperature: 0.3,
             responseMimeType: 'application/json',
+            thinkingConfig: {
+                thinkingLevel: 'minimal',
+            },
         },
     };
 
@@ -162,6 +168,10 @@ export async function generateGemmaJson({ systemPrompt, history = [], userQuesti
     }
 
     const parts = response.data?.candidates?.[0]?.content?.parts || [];
-    const text = parts.map((p) => p.text || '').join('').trim();
+    const text = parts
+        .filter((p) => !p.thought)
+        .map((p) => p.text || '')
+        .join('')
+        .trim();
     return extractJsonFromText(text);
 }

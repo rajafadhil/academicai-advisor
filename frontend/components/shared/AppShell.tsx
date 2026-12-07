@@ -33,7 +33,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, title, subtitle })
 
   const aiLabel =
     aiMode === "google-gemma"
-      ? `AI Engine: Google Gemma (${aiModel || "gemma-4-31b-it"})`
+      ? `AI Engine: Google Gemma (${aiModel || "gemma-4-26b-a4b-it"})`
       : aiMode === "local-fallback"
       ? "AI Engine: Local Semantic"
       : aiMode === "offline"
