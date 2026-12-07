@@ -6,21 +6,88 @@ datasource db {
   provider = "postgresql"
 }
 
-model Student {
-  id        String        @id @default(cuid())
-  name      String
-  email     String        @unique
-  major     String
-  gpa       Float
-  chats     ChatMessage[]
-  createdAt DateTime      @default(now())
+enum Role {
+  MAHASISWA
+  ADMIN
 }
 
-model ChatMessage {
-  id        String   @id @default(cuid())
-  role      String   // 'user' atau 'assistant'
-  content   String   @db.Text
-  student   Student  @relation(fields: [studentId], references: [id])
-  studentId String
-  createdAt DateTime @default(now())
+enum StatusValidasi {
+  PENDING
+  APPROVED
+  REVISED
+}
+
+enum CourseStatus {
+  COMPLETED
+  CURRENT
+}
+
+model Student {
+  id            Int             @id @default(autoincrement())
+  nama          String
+  nim           String          @unique
+  email         String          @unique
+  jurusan       String          @default("S1 Teknologi Informasi")
+  semester      Int             @default(1)
+  ipk           Float           @default(0.0)
+  minatKarir    String          @default("")
+  dosenWali     String          @default("Dr. Ani Wijaya, M.Kom")
+  targetSks     Int             @default(144)
+  passwordHash  String
+  role          Role            @default(MAHASISWA)
+  embedding     Float[]
+  enrollments   StudentCourse[]
+  consultations Consultation[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model Course {
+  id             Int             @id @default(autoincrement())
+  kodeMk         String          @unique
+  namaMk         String
+  sks            Int
+  kategori       String
+  semesterIdeal  Int
+  deskripsi      String          @db.Text
+  silabus        String          @db.Text
+  prerequisites  Course[]        @relation("CoursePrerequisites")
+  prerequisiteOf Course[]        @relation("CoursePrerequisites")
+  embedding      Float[]
+  enrollments    StudentCourse[]
+  consultations  Consultation[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model StudentCourse {
+  id        Int          @id @default(autoincrement())
+  student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId Int
+  course    Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseId  Int
+  status    CourseStatus
+  grade     String?
+  createdAt DateTime     @default(now())
+
+  @@unique([studentId, courseId])
+}
+
+model Consultation {
+  id               Int            @id @default(autoincrement())
+  student          Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId        Int
+  course           Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  courseId         Int?
+  pertanyaan       String         @db.Text
+  aiRecommendation String         @db.Text
+  aiReasoning      Json
+  confidenceScore  Float
+  statusValidasi   StatusValidasi @default(PENDING)
+  catatanRevisi    String?        @db.Text
+  validatedBy      String?
+  conversationCtx  Json?
+  responseTimeMs   Int?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 }

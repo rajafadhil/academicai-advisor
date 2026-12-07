@@ -1,21 +1,30 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
 import dotenv from 'dotenv';
-dotenv.config();
 
-const client = new Client({ connectionString: process.env.DATABASE_URL });
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
 
-async function test() {
-    console.log('🔌 Mencoba koneksi ke Supabase...');
+const client = new Client({
+    connectionString: process.env.DATABASE_URL,
+});
+
+async function testConnection() {
+    console.log('🔌 Mencoba koneksi ke PostgreSQL lokal...');
     try {
         await client.connect();
-        console.log('✅ SUKSES! Koneksi ke database berhasil.');
+        console.log('✅ SUKSES! Koneksi ke database PostgreSQL berhasil.');
 
-        const res = await client.query('SELECT NOW()');
-        console.log('⏰ Waktu Server:', res.rows[0].now);
+        const dbRes = await client.query('SELECT current_database() AS db, NOW() AS server_time');
+        console.log('🗄️  Database aktif:', dbRes.rows[0].db);
+        console.log('⏰ Waktu Server:', dbRes.rows[0].server_time);
     } catch (err) {
-        console.error('❌ GAGAL! Error:', err.message);
+        console.error('❌ GAGAL! Error koneksi:', err.message || err.code || err);
+        process.exitCode = 1;
     } finally {
         await client.end();
     }
 }
-test();
+
+testConnection();
